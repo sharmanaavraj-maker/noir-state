@@ -8,9 +8,9 @@ if (menuToggle && navLinks) {
   });
 }
 
-const PRODUCTS_KEY = "noirStateProducts";
-const ORDERS_KEY = "noirStateOrders";
-const MANUFACTURER_KEY = "noirStateManufacturer";
+const PRODUCTS_KEY = "davsoProducts";
+const ORDERS_KEY = "davsoOrders";
+const MANUFACTURER_KEY = "davsoManufacturer";
 
 function getProducts() {
   return JSON.parse(localStorage.getItem(PRODUCTS_KEY) || "[]");
@@ -36,20 +36,28 @@ function escapeHtml(value) {
 
 const shopGrid = document.querySelector("#shop-grid");
 if (shopGrid) {
-  const products = getProducts();
-  document.querySelector("#product-count").textContent = `${products.length} ${products.length === 1 ? "product" : "products"}`;
-
-  if (!products.length) {
-    shopGrid.innerHTML = '<p class="empty-state">No products yet. Visit the owner panel to add one.</p>';
-  } else {
-    shopGrid.innerHTML = products.map((product) => `
-      <article class="product-card">
-        <img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}">
-        <div><p>${escapeHtml(product.name)}</p><span>$${Number(product.price).toFixed(2)}</span></div>
-        <button class="cta order-button" type="button" data-product-id="${product.id}">Order now <span>↗</span></button>
-      </article>
-    `).join("");
+  let activeProducts = [];
+  async function loadShop() {
+    try {
+      const response = await fetch("/api/products");
+      activeProducts = response.ok ? await response.json() : getProducts();
+    } catch {
+      activeProducts = getProducts();
+    }
+    document.querySelector("#product-count").textContent = `${activeProducts.length} ${activeProducts.length === 1 ? "product" : "products"}`;
+    if (!activeProducts.length) {
+      shopGrid.innerHTML = '<p class="empty-state">No published products yet.</p>';
+    } else {
+      shopGrid.innerHTML = activeProducts.map((product) => `
+        <article class="product-card">
+          <img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}">
+          <div><p>${escapeHtml(product.name)}</p><span>₹${(Number(product.price) / (product.price > 10000 ? 100 : 1)).toFixed(2)}</span></div>
+          <button class="cta order-button" type="button" data-product-id="${product.id}">Order now <span>↗</span></button>
+        </article>
+      `).join("");
+    }
   }
+  loadShop();
 
   const modal = document.createElement("div");
   modal.className = "order-modal";
@@ -63,6 +71,8 @@ if (shopGrid) {
         <label class="full">Phone number<input name="customerPhone" type="tel" required></label>
         <label class="full">Alternate / backup phone number<input name="alternatePhone" type="tel" required></label>
         <label class="full">Delivery address<textarea name="address" rows="3" required></textarea></label>
+        <label class="full">PIN code<input name="pinCode" inputmode="numeric" pattern="[0-9]{6}" required></label>
+        <label class="full">Delivery instructions<textarea name="deliveryInstructions" rows="2"></textarea></label>
         <button class="cta" type="submit">Place order <span>↗</span></button>
       </form>
     </div>`;
@@ -72,12 +82,12 @@ if (shopGrid) {
   shopGrid.addEventListener("click", (event) => {
     const button = event.target.closest(".order-button");
     if (!button) return;
-    selectedProduct = getProducts().find((product) => product.id === button.dataset.productId);
+    selectedProduct = activeProducts.find((product) => String(product.id) === button.dataset.productId);
     if (!selectedProduct) return;
     document.querySelector("#modal-product").innerHTML = `
       <div class="modal-product">
         <img src="${escapeHtml(selectedProduct.image)}" alt="${escapeHtml(selectedProduct.name)}">
-        <div><strong>${escapeHtml(selectedProduct.name)}</strong><p>${escapeHtml(selectedProduct.description || "")}</p><p>$${Number(selectedProduct.price).toFixed(2)}</p></div>
+        <div><strong>${escapeHtml(selectedProduct.name)}</strong><p>${escapeHtml(selectedProduct.description || "")}</p><p>₹${(Number(selectedProduct.price) / (selectedProduct.price > 10000 ? 100 : 1)).toFixed(2)}</p></div>
       </div>`;
     modal.classList.add("open");
   });
@@ -91,41 +101,20 @@ if (shopGrid) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = Object.fromEntries(new FormData(form).entries());
-    const order = {
-      id: `NS-${Date.now()}`,
-      createdAt: new Date().toISOString(),
-      productId: selectedProduct.id,
-      productName: selectedProduct.name,
-      productPrice: selectedProduct.price,
-      ...data
-    };
-    const orders = getOrders();
-    orders.unshift(order);
-    localStorage.setItem(ORDERS_KEY, JSON.stringify(orders));
-
-    const manufacturer = getManufacturer();
-    const subject = encodeURIComponent(`New NOIR STATE order ${order.id}`);
-    const body = encodeURIComponent([
-      `Order: ${order.id}`,
-      `Product: ${order.productName}`,
-      `Price: $${Number(order.productPrice).toFixed(2)}`,
-      "",
-      `Customer: ${order.customerName}`,
-      `Email: ${order.customerEmail}`,
-      `Phone: ${order.customerPhone}`,
-      `Alternate phone: ${order.alternatePhone}`,
-      `Address: ${order.address}`,
-      "",
-      `Manufacturer: ${manufacturer.manufacturerName || "Not configured"}`
-    ].join("\n"));
-
-    form.reset();
-    modal.classList.remove("open");
-    if (manufacturer.manufacturerEmail) {
-      window.location.href = `mailto:${encodeURIComponent(manufacturer.manufacturerEmail)}?subject=${subject}&body=${body}`;
-    } else {
-      alert("Order saved. The owner has not configured a manufacturer email yet.");
-    }
+    fetch("/api/orders", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        ...data,
+        items: [{productId: selectedProduct.id, quantity: 1, size: "", colour: ""}]
+      })
+    }).then(async (response) => {
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to place order");
+      form.reset();
+      modal.classList.remove("open");
+      alert(`Order placed successfully. Order ID: ${result.orderId}`);
+    }).catch((error) => alert(error.message));
   });
 }
 
@@ -138,23 +127,43 @@ if (productForm) {
   productForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.currentTarget).entries());
-    const products = getProducts();
-    products.unshift({
-      id: `P-${Date.now()}`,
-      name: data.name,
-      price: data.price,
-      image: data.image,
-      description: data.description
-    });
-    saveProducts(products);
-    event.currentTarget.reset();
-    renderAdmin();
+    fetch("/api/admin/products", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        name: data.name,
+        price: data.price,
+        image: data.image,
+        description: data.description,
+        category: "General",
+        stock: 100,
+        status: "published"
+      })
+    }).then(async (response) => {
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to add product");
+      event.currentTarget.reset();
+      renderAdmin();
+      alert("Product uploaded and published.");
+    }).catch((error) => alert(error.message));
   });
 
   manufacturerForm.addEventListener("submit", (event) => {
     event.preventDefault();
-    localStorage.setItem(MANUFACTURER_KEY, JSON.stringify(Object.fromEntries(new FormData(event.currentTarget).entries())));
-    alert("Manufacturer details saved.");
+    const data = Object.fromEntries(new FormData(event.currentTarget).entries());
+    fetch("/api/admin/manufacturers", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        name: data.manufacturerName,
+        email: data.manufacturerEmail,
+        phone: data.manufacturerPhone
+      })
+    }).then(async (response) => {
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to save manufacturer");
+      alert("Manufacturer saved privately.");
+    }).catch((error) => alert(error.message));
   });
 
   const manufacturer = getManufacturer();
@@ -168,9 +177,18 @@ if (productForm) {
   renderAdmin();
 }
 
-function renderAdmin() {
+async function renderAdmin() {
   if (!adminProductList) return;
-  const products = getProducts();
+  let products = getProducts();
+  let orders = getOrders();
+  try {
+    const productResponse = await fetch("/api/admin/products");
+    if (productResponse.ok) products = await productResponse.json();
+    const orderResponse = await fetch("/api/admin/orders");
+    if (orderResponse.ok) orders = await orderResponse.json();
+  } catch {
+    // Local static preview fallback remains available.
+  }
   adminProductList.innerHTML = products.length ? products.map((product) => `
     <div class="admin-product-row">
       <img src="${escapeHtml(product.image)}" alt="">
@@ -187,12 +205,11 @@ function renderAdmin() {
     });
   });
 
-  const orders = getOrders();
   const manufacturer = getManufacturer();
   orderList.innerHTML = orders.length ? orders.map((order) => `
     <div class="order-row">
       <strong>${escapeHtml(order.id)}</strong>
-      <div><strong>${escapeHtml(order.productName)}</strong><p>$${Number(order.productPrice).toFixed(2)}</p></div>
+      <div><strong>${escapeHtml(order.productName || order.items?.[0]?.product_name || "Product")}</strong><p>₹${((order.productPrice || order.items?.[0]?.unit_price || 0) / 100).toFixed(2)}</p></div>
       <div><p>${escapeHtml(order.customerName)}</p><p>${escapeHtml(order.customerPhone)}</p><p>${escapeHtml(order.alternatePhone)}</p></div>
       <div><p>${escapeHtml(order.customerEmail)}</p><p>${escapeHtml(order.address)}</p></div>
       <button type="button" data-send-order="${order.id}">Send to manufacturer</button>
@@ -206,7 +223,7 @@ function renderAdmin() {
         alert("Configure the manufacturer email first.");
         return;
       }
-      const subject = encodeURIComponent(`NOIR STATE order ${order.id}`);
+      const subject = encodeURIComponent(`DAVSO order ${order.id}`);
       const body = encodeURIComponent([
         `Order: ${order.id}`,
         `Product: ${order.productName}`,
@@ -231,3 +248,4 @@ if (clearOrders) {
     }
   });
 }
+

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Owner Login — DAVSO</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <main class="owner-login">
+    <form id="owner-login-form" class="owner-login-box">
+      <a class="brand" href="/">DAVSO</a>
+      <p class="eyebrow">Private owner access</p>
+      <h1>Sign in</h1>
+      <label>Email<input name="email" type="email" autocomplete="username" required></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+      <p id="login-error" class="login-error"></p>
+      <button class="cta" type="submit">Open dashboard <span>â†’</span></button>
+    </form>
+  </main>
+  <script>
+    document.querySelector("#owner-login-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const response = await fetch("/owner/login", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(Object.fromEntries(new FormData(event.currentTarget)))
+      });
+      const data = await response.json();
+      if (response.ok) window.location.href = data.redirect;
+      else document.querySelector("#login-error").textContent = data.error || "Login failed";
+    });
+  </script>
+</body>
+</html>
+

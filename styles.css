@@ -114,6 +114,13 @@ footer p { grid-column:1/-1; text-align:right; margin:20px 0 0; font-size:11px; 
 .checkout-form .cta { border:0; cursor:pointer; }
 .product-card .order-button { width:100%; margin-top:14px; border:0; cursor:pointer; }
 .shop-toolbar a { text-transform:uppercase; font-size:12px; font-weight:700; border-bottom:1px solid; }
+.owner-login { min-height:100vh; display:grid; place-items:center; background:var(--ink); color:white; padding:20px; }
+.owner-login-box { width:min(460px,100%); display:grid; gap:20px; background:var(--paper); color:var(--ink); padding:42px; }
+.owner-login-box h1 { margin:0 0 10px; font:70px/.9 "Archivo Black"; text-transform:uppercase; }
+.owner-login-box label { display:grid; gap:8px; text-transform:uppercase; font-size:11px; font-weight:700; }
+.owner-login-box input { border:0; border-bottom:1px solid var(--ink); background:transparent; padding:12px 0; }
+.owner-login-box .cta { border:0; cursor:pointer; margin-top:10px; }
+.login-error { min-height:20px; color:#b00020; font-size:13px; }
 @media (max-width:800px) {
   .announcement { font-size:9px; }
   .announcement span { display:none; }
@@ -163,3 +170,4 @@ footer p { grid-column:1/-1; text-align:right; margin:20px 0 0; font-size:11px; 
   .modal-box { padding:20px 16px; }
   .modal-head h2 { font-size:34px; }
 }
+
