@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manufacturer Dashboard — DAVSO</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="announcement">Private manufacturer dashboard</div>
+  <header class="nav">
+    <a class="brand" href="/">DAVSO</a>
+    <nav class="nav-links" style="display:flex"><a href="#orders">My orders</a></nav>
+    <button id="manufacturer-logout" class="bag" type="button">Logout</button>
+  </header>
+  <main class="manufacturer-page">
+    <section class="admin-heading"><p>Fulfillment / Private</p><h1>My orders</h1></section>
+    <section class="manufacturer-summary" id="manufacturer-summary"></section>
+    <section class="manufacturer-orders" id="manufacturer-orders"></section>
+  </main>
+  <script>
+    async function loadOrders() {
+      const response = await fetch("/api/manufacturer/orders");
+      if (response.status === 401 || response.status === 403) {
+        window.location.href = "/manufacturer/login";
+        return;
+      }
+      const orders = await response.json();
+      const counts = {};
+      orders.forEach((order) => counts[order.status] = (counts[order.status] || 0) + 1);
+      document.querySelector("#manufacturer-summary").innerHTML =
+        ["pending","accepted","processing","ready","shipped","completed","rejected"].map((status) =>
+          `<div><strong>${counts[status] || 0}</strong><span>${status}</span></div>`
+        ).join("");
+      document.querySelector("#manufacturer-orders").innerHTML = orders.length ? orders.map((order) => `
+        <article class="fulfillment-card" data-order="${order.order_id}">
+          <div class="fulfillment-top"><strong>${order.order_id}</strong><span>${order.status}</span></div>
+          ${order.items.map((item) => `<p>${item.quantity} × ${item.product_name} / ${item.size || "No size"} / ${item.colour || "No colour"}</p>`).join("")}
+          <p><strong>Deliver to:</strong> ${order.customer_name} · ${order.customer_phone} · ${order.address}, ${order.pin_code}</p>
+          ${order.delivery_instructions ? `<p>${order.delivery_instructions}</p>` : ""}
+          <div class="fulfillment-actions">
+            <button data-status="accepted">Accept</button>
+            <button data-status="processing">Processing</button>
+            <button data-status="ready">Ready to dispatch</button>
+            <button data-status="shipped">Mark shipped</button>
+            <button data-status="completed">Completed</button>
+            <button data-status="rejected">Reject</button>
+            <input name="tracking" placeholder="Tracking number" value="${order.tracking_number || ""}">
+          </div>
+        </article>
+      `).join("") : '<p class="empty-state">No assigned fulfillment tasks.</p>';
+    }
+
+    document.querySelector("#manufacturer-orders").addEventListener("click", async (event) => {
+      const button = event.target.closest("button[data-status]");
+      if (!button) return;
+      const card = button.closest(".fulfillment-card");
+      const status = button.dataset.status;
+      let rejectionReason = null;
+      if (status === "rejected") rejectionReason = prompt("Reason for rejection:");
+      const trackingNumber = card.querySelector("input[name=tracking]").value.trim();
+      const response = await fetch(`/api/manufacturer/orders/${card.dataset.order}/status`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({status, trackingNumber, rejectionReason})
+      });
+      if (response.ok) loadOrders();
+      else alert((await response.json()).error || "Update failed");
+    });
+
+    document.querySelector("#manufacturer-logout").addEventListener("click", async () => {
+      await fetch("/manufacturer/logout", {method: "POST"});
+      window.location.href = "/manufacturer/login";
+    });
+    loadOrders();
+  </script>
+</body>
+</html>

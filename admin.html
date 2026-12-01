@@ -26,11 +26,18 @@
       </div>
 
       <div class="admin-panel">
-        <h2>Manufacturer</h2>
+        <h2>Manufacturer registration</h2>
         <form id="manufacturer-form" class="admin-form">
           <label>Manufacturer name<input name="manufacturerName" required placeholder="Manufacturer name"></label>
+          <label>Company name<input name="companyName" placeholder="Company name"></label>
           <label>Email<input name="manufacturerEmail" type="email" required placeholder="orders@manufacturer.com"></label>
           <label>Phone number<input name="manufacturerPhone" type="tel" required placeholder="+91 00000 00000"></label>
+          <label>Business address<input name="address" placeholder="Complete address"></label>
+          <label>City<input name="city"></label>
+          <label>State<input name="state"></label>
+          <label>PIN code<input name="pinCode" inputmode="numeric"></label>
+          <label>Manufacturer ID<input name="manufacturerId" placeholder="MFR-001"></label>
+          <label>Login password<input name="password" type="password" minlength="12" required placeholder="Minimum 12 characters"></label>
           <button class="cta" type="submit">Save details <span>↗</span></button>
         </form>
       </div>
@@ -39,6 +46,11 @@
     <section class="admin-products">
       <h2>Current products</h2>
       <div id="admin-product-list"></div>
+    </section>
+
+    <section class="admin-products">
+      <h2>Manufacturer network</h2>
+      <div id="manufacturer-list"></div>
     </section>
 
     <section class="orders-section">

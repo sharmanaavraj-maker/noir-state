@@ -121,6 +121,16 @@ footer p { grid-column:1/-1; text-align:right; margin:20px 0 0; font-size:11px; 
 .owner-login-box input { border:0; border-bottom:1px solid var(--ink); background:transparent; padding:12px 0; }
 .owner-login-box .cta { border:0; cursor:pointer; margin-top:10px; }
 .login-error { min-height:20px; color:#b00020; font-size:13px; }
+.manufacturer-summary { display:grid; grid-template-columns:repeat(7,1fr); border-bottom:1px solid var(--line); }
+.manufacturer-summary div { min-height:120px; display:grid; place-content:center; text-align:center; border-right:1px solid var(--line); text-transform:uppercase; }
+.manufacturer-summary strong { font:42px "Archivo Black"; }
+.manufacturer-summary span { font-size:10px; font-weight:700; }
+.manufacturer-orders { padding:40px 3.2%; }
+.fulfillment-card { border:1px solid var(--line); padding:24px; margin-bottom:18px; }
+.fulfillment-top { display:flex; justify-content:space-between; text-transform:uppercase; }
+.fulfillment-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; }
+.fulfillment-actions button,.fulfillment-actions input { border:1px solid var(--line); background:transparent; padding:10px; font:700 11px "DM Sans"; text-transform:uppercase; }
+.fulfillment-actions input { text-transform:none; }
 @media (max-width:800px) {
   .announcement { font-size:9px; }
   .announcement span { display:none; }

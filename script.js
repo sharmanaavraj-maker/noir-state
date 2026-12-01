@@ -157,12 +157,28 @@ if (productForm) {
       body: JSON.stringify({
         name: data.manufacturerName,
         email: data.manufacturerEmail,
-        phone: data.manufacturerPhone
+        phone: data.manufacturerPhone,
+        companyName: data.companyName,
+        address: data.address,
+        city: data.city,
+        state: data.state,
+        pinCode: data.pinCode,
+        manufacturerId: data.manufacturerId
       })
     }).then(async (response) => {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Unable to save manufacturer");
-      alert("Manufacturer saved privately.");
+      return fetch(`/api/admin/manufacturers/${result.id}/account`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({email: data.manufacturerEmail, password: data.password})
+      }).then(async (accountResponse) => {
+        const accountResult = await accountResponse.json();
+        if (!accountResponse.ok) throw new Error(accountResult.error || "Unable to create login");
+        event.currentTarget.reset();
+        renderAdmin();
+        alert("Manufacturer registered and login account created.");
+      });
     }).catch((error) => alert(error.message));
   });
 
@@ -181,11 +197,14 @@ async function renderAdmin() {
   if (!adminProductList) return;
   let products = getProducts();
   let orders = getOrders();
+  let manufacturers = [];
   try {
     const productResponse = await fetch("/api/admin/products");
     if (productResponse.ok) products = await productResponse.json();
     const orderResponse = await fetch("/api/admin/orders");
     if (orderResponse.ok) orders = await orderResponse.json();
+    const manufacturerResponse = await fetch("/api/admin/manufacturers");
+    if (manufacturerResponse.ok) manufacturers = await manufacturerResponse.json();
   } catch {
     // Local static preview fallback remains available.
   }
@@ -204,6 +223,29 @@ async function renderAdmin() {
       renderAdmin();
     });
   });
+
+  const manufacturerList = document.querySelector("#manufacturer-list");
+  if (manufacturerList) {
+    manufacturerList.innerHTML = manufacturers.length ? manufacturers.map((manufacturer) => `
+      <div class="admin-product-row">
+        <div></div>
+        <p>${escapeHtml(manufacturer.name)} · ${escapeHtml(manufacturer.manufacturer_id || "")}</p>
+        <span>${manufacturer.suspended ? "Suspended" : "Active"}</span>
+        <button type="button" data-suspend-manufacturer="${manufacturer.id}">${manufacturer.suspended ? "Reactivate" : "Suspend"}</button>
+      </div>
+    `).join("") : '<p class="empty-state">No manufacturers registered.</p>';
+    manufacturerList.querySelectorAll("[data-suspend-manufacturer]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        const isActive = button.textContent.trim() === "Suspend";
+        await fetch(`/api/admin/manufacturers/${button.dataset.suspendManufacturer}/suspend`, {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({suspended: isActive})
+        });
+        renderAdmin();
+      });
+    });
+  }
 
   const manufacturer = getManufacturer();
   orderList.innerHTML = orders.length ? orders.map((order) => `
