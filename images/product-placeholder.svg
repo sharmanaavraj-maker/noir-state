@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-labelledby="title">
+  <title id="title">DAVSO product image placeholder</title>
+  <rect width="800" height="1000" fill="#222"/>
+  <path d="M0 780 250 530l170 160 140-180 240 270v220H0z" fill="#303030"/>
+  <text x="400" y="470" fill="#d9ff38" font-family="Arial,sans-serif" font-size="54" font-weight="700" text-anchor="middle" letter-spacing="8">DAVSO</text>
+</svg>

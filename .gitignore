@@ -1,5 +1,3 @@
-__pycache__/
-*.pyc
 davso.db
 .env
 uploads/*

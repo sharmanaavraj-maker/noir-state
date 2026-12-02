@@ -8,14 +8,23 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="announcement">Free worldwide shipping over $150</div>
-  <header class="nav"><a class="brand" href="index.html"><span>DAVSO</span></a><button class="menu-toggle" aria-label="Open menu" aria-expanded="false">Menu</button><nav class="nav-links"><a class="active" href="shop.html">Shop</a><a href="lookbook.html">Lookbook</a><a href="about.html">About</a><a href="journal.html">Journal</a></nav><a class="bag" href="shop.html">Bag <sup>0</sup></a></header>
+  <div class="announcement">DAVSO / Independent fashion</div>
+  <header class="nav"><a class="brand" href="index.html"><span>DAVSO</span></a><button class="menu-toggle" aria-label="Open menu" aria-expanded="false">Menu</button><nav class="nav-links" aria-label="Main navigation"><a class="active" href="shop.html">Shop</a><a href="lookbook.html">Lookbook</a><a href="about.html">About</a><a href="journal.html">Journal</a></nav><a class="bag" href="cart.html">Bag <sup data-cart-count>0</sup></a></header>
   <main>
     <section class="page-header"><p>Shop / Collection 04</p><h1>All pieces</h1></section>
-    <section class="shop-toolbar"><p id="product-count">0 products</p><a href="admin.html">Owner panel</a></section>
+    <section class="shop-toolbar">
+      <p id="product-count" aria-live="polite">Loading collection…</p>
+      <div class="shop-filters">
+        <label>Category<select id="category-filter" aria-label="Filter products by category"><option value="all">All categories</option></select></label>
+        <label>Sort<select id="sort-products" aria-label="Sort products"><option value="newest">Newest</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option></select></label>
+      </div>
+    </section>
+    <p id="shop-status" class="shop-state" role="status" aria-live="polite">Loading the collection…</p>
     <section class="shop-grid" id="shop-grid"></section>
   </main>
-  <footer><a class="brand footer-brand" href="index.html"><span>DAVSO</span></a><div class="footer-links"><a href="shop.html">Shop</a><a href="about.html">About</a><a href="contact.html">Contact</a><a href="#">Instagram</a></div><p>© 2026 DAVSO</p></footer>
+  <footer><a class="brand footer-brand" href="index.html"><span>DAVSO</span></a><div class="footer-links"><a href="shop.html">Shop</a><a href="about.html">About</a><a href="contact.html">Contact</a><a href="policies.html">Store information</a></div><p>© 2026 DAVSO</p></footer>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

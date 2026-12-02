@@ -1,293 +1,297 @@
-const menuToggle = document.querySelector(".menu-toggle");
-const navLinks = document.querySelector(".nav-links");
+(() => {
+  const config = window.DAVSO_CONFIG || {};
+  const cartKey = "davsoCart";
 
-if (menuToggle && navLinks) {
-  menuToggle.addEventListener("click", () => {
-    const open = navLinks.classList.toggle("open");
-    menuToggle.setAttribute("aria-expanded", String(open));
-  });
-}
-
-const PRODUCTS_KEY = "davsoProducts";
-const ORDERS_KEY = "davsoOrders";
-const MANUFACTURER_KEY = "davsoManufacturer";
-
-function getProducts() {
-  return JSON.parse(localStorage.getItem(PRODUCTS_KEY) || "[]");
-}
-
-function saveProducts(products) {
-  localStorage.setItem(PRODUCTS_KEY, JSON.stringify(products));
-}
-
-function getOrders() {
-  return JSON.parse(localStorage.getItem(ORDERS_KEY) || "[]");
-}
-
-function getManufacturer() {
-  return JSON.parse(localStorage.getItem(MANUFACTURER_KEY) || "{}");
-}
-
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
-  })[character]);
-}
-
-const shopGrid = document.querySelector("#shop-grid");
-if (shopGrid) {
-  let activeProducts = [];
-  async function loadShop() {
+  function getCart() {
     try {
-      const response = await fetch("/api/products");
-      activeProducts = response.ok ? await response.json() : getProducts();
+      const cart = JSON.parse(localStorage.getItem(cartKey) || "[]");
+      return Array.isArray(cart) ? cart : [];
     } catch {
-      activeProducts = getProducts();
-    }
-    document.querySelector("#product-count").textContent = `${activeProducts.length} ${activeProducts.length === 1 ? "product" : "products"}`;
-    if (!activeProducts.length) {
-      shopGrid.innerHTML = '<p class="empty-state">No published products yet.</p>';
-    } else {
-      shopGrid.innerHTML = activeProducts.map((product) => `
-        <article class="product-card">
-          <img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}">
-          <div><p>${escapeHtml(product.name)}</p><span>₹${(Number(product.price) / (product.price > 10000 ? 100 : 1)).toFixed(2)}</span></div>
-          <button class="cta order-button" type="button" data-product-id="${product.id}">Order now <span>↗</span></button>
-        </article>
-      `).join("");
+      return [];
     }
   }
-  loadShop();
 
-  const modal = document.createElement("div");
-  modal.className = "order-modal";
-  modal.innerHTML = `
-    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="checkout-title">
-      <div class="modal-head"><h2 id="checkout-title">Place order</h2><button type="button" aria-label="Close">×</button></div>
-      <div id="modal-product"></div>
-      <form class="checkout-form" id="checkout-form">
-        <label>Full name<input name="customerName" required></label>
-        <label>Email<input name="customerEmail" type="email" required></label>
-        <label class="full">Phone number<input name="customerPhone" type="tel" required></label>
-        <label class="full">Alternate / backup phone number<input name="alternatePhone" type="tel" required></label>
-        <label class="full">Delivery address<textarea name="address" rows="3" required></textarea></label>
-        <label class="full">PIN code<input name="pinCode" inputmode="numeric" pattern="[0-9]{6}" required></label>
-        <label class="full">Delivery instructions<textarea name="deliveryInstructions" rows="2"></textarea></label>
-        <button class="cta" type="submit">Place order <span>↗</span></button>
-      </form>
-    </div>`;
-  document.body.appendChild(modal);
+  function setCart(cart) {
+    localStorage.setItem(cartKey, JSON.stringify(cart));
+    updateCartCount();
+  }
 
-  let selectedProduct = null;
-  shopGrid.addEventListener("click", (event) => {
-    const button = event.target.closest(".order-button");
-    if (!button) return;
-    selectedProduct = activeProducts.find((product) => String(product.id) === button.dataset.productId);
-    if (!selectedProduct) return;
-    document.querySelector("#modal-product").innerHTML = `
-      <div class="modal-product">
-        <img src="${escapeHtml(selectedProduct.image)}" alt="${escapeHtml(selectedProduct.name)}">
-        <div><strong>${escapeHtml(selectedProduct.name)}</strong><p>${escapeHtml(selectedProduct.description || "")}</p><p>₹${(Number(selectedProduct.price) / (selectedProduct.price > 10000 ? 100 : 1)).toFixed(2)}</p></div>
-      </div>`;
-    modal.classList.add("open");
-  });
-
-  modal.querySelector(".modal-head button").addEventListener("click", () => modal.classList.remove("open"));
-  modal.addEventListener("click", (event) => {
-    if (event.target === modal) modal.classList.remove("open");
-  });
-
-  document.querySelector("#checkout-form").addEventListener("submit", (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = Object.fromEntries(new FormData(form).entries());
-    fetch("/api/orders", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({
-        ...data,
-        items: [{productId: selectedProduct.id, quantity: 1, size: "", colour: ""}]
-      })
-    }).then(async (response) => {
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Unable to place order");
-      form.reset();
-      modal.classList.remove("open");
-      alert(`Order placed successfully. Order ID: ${result.orderId}`);
-    }).catch((error) => alert(error.message));
-  });
-}
-
-const productForm = document.querySelector("#product-form");
-const manufacturerForm = document.querySelector("#manufacturer-form");
-const adminProductList = document.querySelector("#admin-product-list");
-const orderList = document.querySelector("#order-list");
-
-if (productForm) {
-  productForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const data = Object.fromEntries(new FormData(event.currentTarget).entries());
-    fetch("/api/admin/products", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({
-        name: data.name,
-        price: data.price,
-        image: data.image,
-        description: data.description,
-        category: "General",
-        stock: 100,
-        status: "published"
-      })
-    }).then(async (response) => {
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Unable to add product");
-      event.currentTarget.reset();
-      renderAdmin();
-      alert("Product uploaded and published.");
-    }).catch((error) => alert(error.message));
-  });
-
-  manufacturerForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const data = Object.fromEntries(new FormData(event.currentTarget).entries());
-    fetch("/api/admin/manufacturers", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({
-        name: data.manufacturerName,
-        email: data.manufacturerEmail,
-        phone: data.manufacturerPhone,
-        companyName: data.companyName,
-        address: data.address,
-        city: data.city,
-        state: data.state,
-        pinCode: data.pinCode,
-        manufacturerId: data.manufacturerId
-      })
-    }).then(async (response) => {
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Unable to save manufacturer");
-      return fetch(`/api/admin/manufacturers/${result.id}/account`, {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({email: data.manufacturerEmail, password: data.password})
-      }).then(async (accountResponse) => {
-        const accountResult = await accountResponse.json();
-        if (!accountResponse.ok) throw new Error(accountResult.error || "Unable to create login");
-        event.currentTarget.reset();
-        renderAdmin();
-        alert("Manufacturer registered and login account created.");
-      });
-    }).catch((error) => alert(error.message));
-  });
-
-  const manufacturer = getManufacturer();
-  if (manufacturer.manufacturerName) {
-    Object.entries(manufacturer).forEach(([name, value]) => {
-      const field = manufacturerForm.elements[name];
-      if (field) field.value = value;
+  function updateCartCount() {
+    const count = getCart().reduce((sum, item) => sum + item.quantity, 0);
+    document.querySelectorAll("[data-cart-count]").forEach((element) => {
+      element.textContent = String(count);
     });
   }
 
-  renderAdmin();
-}
-
-async function renderAdmin() {
-  if (!adminProductList) return;
-  let products = getProducts();
-  let orders = getOrders();
-  let manufacturers = [];
-  try {
-    const productResponse = await fetch("/api/admin/products");
-    if (productResponse.ok) products = await productResponse.json();
-    const orderResponse = await fetch("/api/admin/orders");
-    if (orderResponse.ok) orders = await orderResponse.json();
-    const manufacturerResponse = await fetch("/api/admin/manufacturers");
-    if (manufacturerResponse.ok) manufacturers = await manufacturerResponse.json();
-  } catch {
-    // Local static preview fallback remains available.
-  }
-  adminProductList.innerHTML = products.length ? products.map((product) => `
-    <div class="admin-product-row">
-      <img src="${escapeHtml(product.image)}" alt="">
-      <p>${escapeHtml(product.name)}</p>
-      <span>$${Number(product.price).toFixed(2)}</span>
-      <button type="button" data-delete-product="${product.id}">Remove</button>
-    </div>
-  `).join("") : '<p class="empty-state">No products added.</p>';
-
-  adminProductList.querySelectorAll("[data-delete-product]").forEach((button) => {
-    button.addEventListener("click", () => {
-      saveProducts(getProducts().filter((product) => product.id !== button.dataset.deleteProduct));
-      renderAdmin();
-    });
-  });
-
-  const manufacturerList = document.querySelector("#manufacturer-list");
-  if (manufacturerList) {
-    manufacturerList.innerHTML = manufacturers.length ? manufacturers.map((manufacturer) => `
-      <div class="admin-product-row">
-        <div></div>
-        <p>${escapeHtml(manufacturer.name)} · ${escapeHtml(manufacturer.manufacturer_id || "")}</p>
-        <span>${manufacturer.suspended ? "Suspended" : "Active"}</span>
-        <button type="button" data-suspend-manufacturer="${manufacturer.id}">${manufacturer.suspended ? "Reactivate" : "Suspend"}</button>
-      </div>
-    `).join("") : '<p class="empty-state">No manufacturers registered.</p>';
-    manufacturerList.querySelectorAll("[data-suspend-manufacturer]").forEach((button) => {
-      button.addEventListener("click", async () => {
-        const isActive = button.textContent.trim() === "Suspend";
-        await fetch(`/api/admin/manufacturers/${button.dataset.suspendManufacturer}/suspend`, {
-          method: "POST",
-          headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({suspended: isActive})
-        });
-        renderAdmin();
-      });
-    });
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#039;"
+    })[character]);
   }
 
-  const manufacturer = getManufacturer();
-  orderList.innerHTML = orders.length ? orders.map((order) => `
-    <div class="order-row">
-      <strong>${escapeHtml(order.id)}</strong>
-      <div><strong>${escapeHtml(order.productName || order.items?.[0]?.product_name || "Product")}</strong><p>₹${((order.productPrice || order.items?.[0]?.unit_price || 0) / 100).toFixed(2)}</p></div>
-      <div><p>${escapeHtml(order.customerName)}</p><p>${escapeHtml(order.customerPhone)}</p><p>${escapeHtml(order.alternatePhone)}</p></div>
-      <div><p>${escapeHtml(order.customerEmail)}</p><p>${escapeHtml(order.address)}</p></div>
-      <button type="button" data-send-order="${order.id}">Send to manufacturer</button>
-    </div>
-  `).join("") : '<p class="empty-state">No orders placed yet.</p>';
+  function formatPrice(price, currency = "INR") {
+    return new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency
+    }).format(Number(price));
+  }
 
-  orderList.querySelectorAll("[data-send-order]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const order = getOrders().find((item) => item.id === button.dataset.sendOrder);
-      if (!order || !manufacturer.manufacturerEmail) {
-        alert("Configure the manufacturer email first.");
+  function configuredClient() {
+    if (!window.supabase || !config.supabaseUrl || !config.supabaseAnonKey) {
+      return null;
+    }
+    return window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey);
+  }
+
+  const menuToggle = document.querySelector(".menu-toggle");
+  const navLinks = document.querySelector(".nav-links");
+  if (menuToggle && navLinks) {
+    menuToggle.addEventListener("click", () => {
+      const expanded = navLinks.classList.toggle("open");
+      menuToggle.setAttribute("aria-expanded", String(expanded));
+    });
+  }
+  updateCartCount();
+
+  const shopGrid = document.querySelector("#shop-grid");
+  if (shopGrid) {
+    const count = document.querySelector("#product-count");
+    const state = document.querySelector("#shop-status");
+    const categorySelect = document.querySelector("#category-filter");
+    const sortSelect = document.querySelector("#sort-products");
+    const client = configuredClient();
+    let products = [];
+
+    function renderProducts() {
+      const category = categorySelect.value;
+      const sort = sortSelect.value;
+      let shown = products.filter((product) => category === "all" || product.category === category);
+      if (sort === "price-asc") shown.sort((a, b) => Number(a.price) - Number(b.price));
+      if (sort === "price-desc") shown.sort((a, b) => Number(b.price) - Number(a.price));
+      if (sort === "newest") shown.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+      count.textContent = `${shown.length} ${shown.length === 1 ? "piece" : "pieces"}`;
+      if (!shown.length) {
+        shopGrid.innerHTML = "";
+        state.hidden = false;
+        state.textContent = products.length
+          ? "No pieces in this category yet. Try another filter."
+          : "No products are published yet. Please check back soon.";
         return;
       }
-      const subject = encodeURIComponent(`DAVSO order ${order.id}`);
-      const body = encodeURIComponent([
-        `Order: ${order.id}`,
-        `Product: ${order.productName}`,
-        `Price: $${Number(order.productPrice).toFixed(2)}`,
-        `Customer: ${order.customerName}`,
-        `Email: ${order.customerEmail}`,
-        `Phone: ${order.customerPhone}`,
-        `Alternate phone: ${order.alternatePhone}`,
-        `Address: ${order.address}`
-      ].join("\n"));
-      window.location.href = `mailto:${encodeURIComponent(manufacturer.manufacturerEmail)}?subject=${subject}&body=${body}`;
-    });
-  });
-}
 
-const clearOrders = document.querySelector("#clear-orders");
-if (clearOrders) {
-  clearOrders.addEventListener("click", () => {
-    if (confirm("Clear every saved customer order?")) {
-      localStorage.removeItem(ORDERS_KEY);
-      renderAdmin();
+      state.hidden = true;
+      shopGrid.innerHTML = shown.map((product) => {
+        const sizes = Array.isArray(product.sizes) ? product.sizes : [];
+        const colours = Array.isArray(product.colours) ? product.colours : [];
+        const image = product.image_url || (Array.isArray(product.images) ? product.images[0] : "");
+        return `
+          <article class="product-card" data-product-id="${escapeHtml(product.id)}">
+            <img src="${escapeHtml(image || "images/product-placeholder.svg")}"
+              alt="${escapeHtml(product.name)}"
+              loading="lazy" decoding="async">
+            <div class="product-meta">
+              <p>${escapeHtml(product.name)}</p>
+              <span>${formatPrice(product.price, product.currency)}</span>
+            </div>
+            <p class="product-category">${escapeHtml(product.category || "DAVSO")}</p>
+            ${product.stock_quantity > 0
+              ? `<div class="variant-controls">
+                  ${sizes.length ? `<label>Size<select class="variant-size" aria-label="Choose size for ${escapeHtml(product.name)}" required><option value="">Choose size</option>${sizes.map((size) => `<option value="${escapeHtml(size)}">${escapeHtml(size)}</option>`).join("")}</select></label>` : ""}
+                  ${colours.length ? `<label>Colour<select class="variant-colour" aria-label="Choose colour for ${escapeHtml(product.name)}"><option value="">Choose colour</option>${colours.map((colour) => `<option value="${escapeHtml(colour)}">${escapeHtml(colour)}</option>`).join("")}</select></label>` : ""}
+                  <button class="cta add-to-cart" type="button" data-add-product="${escapeHtml(product.id)}">Add to bag <span>↗</span></button>
+                </div>`
+              : '<p class="stock-state">Currently out of stock</p>'}
+          </article>`;
+      }).join("");
     }
-  });
-}
 
+    async function loadProducts() {
+      if (!client) {
+        state.hidden = false;
+        state.textContent = "The shared product catalogue is not configured yet. Please check back soon.";
+        count.textContent = "Catalogue unavailable";
+        return;
+      }
+
+      state.hidden = false;
+      state.textContent = "Loading the collection…";
+      const { data, error } = await client
+        .from("products")
+        .select("id,name,price,currency,description,image_url,images,sizes,colours,category,stock_quantity,status,created_at")
+        .eq("status", "published");
+
+      if (error) {
+        state.textContent = "We couldn’t load the collection. Please try again in a moment.";
+        count.textContent = "Collection unavailable";
+        return;
+      }
+
+      products = data || [];
+      const categories = [...new Set(products.map((product) => product.category).filter(Boolean))].sort();
+      categorySelect.innerHTML = '<option value="all">All categories</option>' +
+        categories.map((category) => `<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`).join("");
+      renderProducts();
+    }
+
+    categorySelect.addEventListener("change", renderProducts);
+    sortSelect.addEventListener("change", renderProducts);
+    shopGrid.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-add-product]");
+      if (!button) return;
+      const card = button.closest(".product-card");
+      const product = products.find((entry) => entry.id === button.dataset.addProduct);
+      const size = card.querySelector(".variant-size");
+      const colour = card.querySelector(".variant-colour");
+      if (size && !size.value) {
+        size.focus();
+        return;
+      }
+      if (colour && !colour.value) {
+        colour.focus();
+        return;
+      }
+      const cart = getCart();
+      const existing = cart.find((item) =>
+        item.productId === product.id && item.size === (size?.value || "") && item.colour === (colour?.value || ""));
+      if (existing) existing.quantity += 1;
+      else cart.push({
+        productId: product.id,
+        quantity: 1,
+        size: size?.value || "",
+        colour: colour?.value || ""
+      });
+      setCart(cart);
+      button.textContent = "Added to bag";
+      window.setTimeout(() => { button.innerHTML = 'Add to bag <span>↗</span>'; }, 1200);
+    });
+    loadProducts();
+  }
+
+  const cartItems = document.querySelector("#cart-items");
+  if (cartItems) {
+    const status = document.querySelector("#cart-status");
+    const subtotal = document.querySelector("#cart-subtotal");
+    const checkout = document.querySelector("#checkout-note");
+    async function renderCart() {
+      const cart = getCart();
+      if (!cart.length) {
+        cartItems.innerHTML = "";
+        status.hidden = false;
+        status.textContent = "Your bag is empty. Browse the collection to find your next piece.";
+        subtotal.textContent = formatPrice(0);
+        checkout.hidden = true;
+        return;
+      }
+
+      const client = configuredClient();
+      if (!client) {
+        status.hidden = false;
+        status.textContent = "The shared catalogue isn’t configured. Your bag is saved on this device.";
+        return;
+      }
+      status.hidden = false;
+      status.textContent = "Loading your bag…";
+      const ids = [...new Set(cart.map((item) => item.productId))];
+      const { data, error } = await client
+        .from("products")
+        .select("id,name,price,currency,image_url,images,status")
+        .in("id", ids)
+        .eq("status", "published");
+      if (error) {
+        status.textContent = "We couldn’t load your bag. Please refresh the page.";
+        return;
+      }
+      const productsById = new Map((data || []).map((product) => [product.id, product]));
+      const validCart = cart.filter((item) => productsById.has(item.productId));
+      if (validCart.length !== cart.length) setCart(validCart);
+      if (!validCart.length) {
+        status.textContent = "The items in your bag are no longer available. Browse the latest collection.";
+        cartItems.innerHTML = "";
+        subtotal.textContent = formatPrice(0);
+        checkout.hidden = true;
+        return;
+      }
+
+      status.hidden = true;
+      let total = 0;
+      cartItems.innerHTML = validCart.map((item) => {
+        const product = productsById.get(item.productId);
+        const price = Number(product.price);
+        total += price * item.quantity;
+        const image = product.image_url || (Array.isArray(product.images) ? product.images[0] : "");
+        return `<article class="cart-row" data-cart-id="${escapeHtml(item.productId)}" data-size="${escapeHtml(item.size)}" data-colour="${escapeHtml(item.colour)}">
+          <img src="${escapeHtml(image || "images/product-placeholder.svg")}" alt="${escapeHtml(product.name)}" loading="lazy">
+          <div><h2>${escapeHtml(product.name)}</h2>
+            <p>${item.size ? `Size: ${escapeHtml(item.size)}` : ""} ${item.colour ? `Colour: ${escapeHtml(item.colour)}` : ""}</p>
+            <p>${formatPrice(price, product.currency)}</p>
+            <label>Quantity<input class="cart-quantity" type="number" min="1" max="20" value="${item.quantity}" aria-label="Quantity of ${escapeHtml(product.name)}"></label>
+          </div>
+          <button type="button" class="remove-cart-item">Remove</button>
+        </article>`;
+      }).join("");
+      subtotal.textContent = formatPrice(total);
+      checkout.hidden = false;
+    }
+
+    cartItems.addEventListener("change", (event) => {
+      if (!event.target.matches(".cart-quantity")) return;
+      const row = event.target.closest(".cart-row");
+      const cart = getCart();
+      const item = cart.find((entry) => entry.productId === row.dataset.cartId &&
+        entry.size === row.dataset.size && entry.colour === row.dataset.colour);
+      if (item) {
+        item.quantity = Math.min(20, Math.max(1, Number(event.target.value) || 1));
+        setCart(cart);
+        renderCart();
+      }
+    });
+    cartItems.addEventListener("click", (event) => {
+      if (!event.target.matches(".remove-cart-item")) return;
+      const row = event.target.closest(".cart-row");
+      setCart(getCart().filter((item) => !(item.productId === row.dataset.cartId &&
+        item.size === row.dataset.size && item.colour === row.dataset.colour)));
+      renderCart();
+    });
+    renderCart();
+  }
+
+  const contactForm = document.querySelector("#contact-form");
+  if (contactForm) {
+    contactForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const message = document.querySelector("#contact-status");
+      const endpoint = config.contactEndpoint;
+      if (!endpoint || !endpoint.startsWith("https://")) {
+        message.textContent = "Contact submissions are not configured yet. Please check back later.";
+        message.dataset.state = "error";
+        return;
+      }
+      const submit = contactForm.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      message.textContent = "Sending your message…";
+      message.dataset.state = "pending";
+      const values = Object.fromEntries(new FormData(contactForm).entries());
+      try {
+        const response = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Accept": "application/json", "Content-Type": "application/json" },
+          body: JSON.stringify(values)
+        });
+        if (!response.ok) throw new Error("Contact service rejected the submission");
+        contactForm.reset();
+        message.textContent = "Thanks — your message has been sent.";
+        message.dataset.state = "success";
+      } catch {
+        message.textContent = "We couldn’t send your message. Please try again later.";
+        message.dataset.state = "error";
+      } finally {
+        submit.disabled = false;
+      }
+    });
+  }
+})();
